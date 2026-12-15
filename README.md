@@ -6,7 +6,10 @@ checked, then filter, copy or export the matches.
 
 The search engine is upstream Sherlock, unmodified. Everything added lives in
 `web/`, plus `requirements*.txt`, `render.yaml`, `.env.example` and this file.
-Upstream's GitHub Actions workflows are removed so they don't run from this
+`web/extra_sites.json` adds sites from
+[WhatsMyName](https://github.com/WebBreacher/WhatsMyName) by Micah Hoffman,
+licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); that
+file stays under the same licence. Upstream's GitHub Actions workflows are removed so they don't run from this
 repository. The Sherlock CLI still works as before; its own documentation is in
 [`docs/README.md`](docs/README.md).
 
@@ -63,16 +66,17 @@ jobs and rate limits are held in memory.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `SITE_TIMEOUT` | `10` | Seconds to wait for each site. |
+| `SITE_TIMEOUT` | `8` | Seconds to wait for each site. |
 | `SEARCH_TIMEOUT` | `150` (`240` in `render.yaml`) | Limit for a whole search. Sites not reached are reported as unverified. |
-| `WORKERS` | `20` (`16` in `render.yaml`) | Site checks in flight across all searches. |
-| `MAX_CONCURRENT_SEARCHES` | `2` | Further searches get a "busy" message. |
+| `WORKERS` | `48` | Site checks in flight across all searches. |
+| `MAX_CONCURRENT_SEARCHES` | `4` | Further searches get a "busy" message. |
 | `RATE_LIMIT_SEARCHES` | `5` | Searches per visitor per window. |
 | `RATE_LIMIT_WINDOW` | `600` | Window length in seconds. |
 | `GLOBAL_RATE_LIMIT` | `60` | Searches per window across all visitors. |
 | `RESULT_TTL` | `900` | Seconds a finished search stays in memory. |
 | `SITE_DATA_SOURCE` | `live` | `live` uses upstream's current site list and false-positive exclusions, falling back to the bundled list. `local` uses the bundled list only. |
 | `SITES` | empty | Comma-separated site names to restrict searches to. |
+| `EXTRA_SITES` | `true` | Also check the sites in `web/extra_sites.json`. |
 | `INCLUDE_NSFW` | `false` | Include sites Sherlock marks as adult. |
 | `TRUST_PROXY` | on when on Render | Take the visitor IP from `X-Forwarded-For`. Leave off unless a proxy you control sets it. |
 | `GITHUB_URL` | upstream repository | Target of the GitHub button. |

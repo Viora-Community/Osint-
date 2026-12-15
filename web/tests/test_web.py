@@ -189,3 +189,38 @@ def test_pages_and_security_headers(base):
     assert "script-src 'self'" in page.headers["Content-Security-Policy"]
     assert client.get("/static/app.js").status_code == 200
     assert client.get("/healthz").json() == {"ok": True}
+
+
+def test_extra_sites_need_both_the_status_and_the_marker(base):
+    from web.engine import check_site
+
+    def extra(kind):
+        url = f"{base}/{kind}/{{}}"
+        return {"urlMain": base, "url": url, "urlProbe": url, "found": {"code": 200, "text": "profile"},
+                "missing": {"code": 404, "text": "profile"}}
+
+    assert check_site("alice", "Extra", extra("status"), 2)["status"] == "found"
+    assert check_site("bob", "Extra", extra("status"), 2)["status"] == "not_found"
+    assert check_site("bob", "Extra", extra("message"), 2)["status"] == "unverified"  # 200 without the marker
+    assert check_site("alice", "Extra", extra("500"), 2)["status"] == "unverified"
+
+
+def test_catalog_adds_over_a_hundred_sites_and_checks_popular_ones_first():
+    from web.engine import SiteCatalog, load_extra_sites
+
+    settings = Settings()
+    settings.site_data_source = "local"
+    sites = SiteCatalog(settings).get()
+    assert len(load_extra_sites()) >= 100
+    assert len(sites) >= 580
+    assert list(sites)[:3] == ["GitHub", "GitLab", "Reddit"]
+
+
+def test_asking_again_joins_the_same_search_instead_of_being_busy(base):
+    with make_client(base, max_concurrent_searches=1, search_timeout=10) as client:
+        first = client.post("/api/search", json={"username": "alice"})
+        again = client.post("/api/search", json={"username": "Alice"})
+        assert first.status_code == again.status_code == 202
+        assert first.json()["id"] == again.json()["id"]
+        assert client.post("/api/search", json={"username": "bob"}).status_code == 503
+        finish(client, first.json()["id"])

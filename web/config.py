@@ -17,10 +17,10 @@ def _bool(name: str, default: bool) -> bool:
 
 class Settings:
     def __init__(self) -> None:
-        self.site_timeout = _int("SITE_TIMEOUT", 10, 2, 60)
+        self.site_timeout = _int("SITE_TIMEOUT", 8, 2, 60)
         self.search_timeout = _int("SEARCH_TIMEOUT", 150, 10, 900)
-        self.workers = _int("WORKERS", 20, 1, 64)
-        self.max_concurrent_searches = _int("MAX_CONCURRENT_SEARCHES", 2, 1, 10)
+        self.workers = _int("WORKERS", 48, 1, 64)
+        self.max_concurrent_searches = _int("MAX_CONCURRENT_SEARCHES", 4, 1, 10)
         self.rate_limit_searches = _int("RATE_LIMIT_SEARCHES", 5, 1, 1000)
         self.rate_limit_window = _int("RATE_LIMIT_WINDOW", 600, 10, 86400)
         self.global_rate_limit = _int("GLOBAL_RATE_LIMIT", 60, 1, 10000)
@@ -29,6 +29,8 @@ class Settings:
         # "live": the current upstream site list, falling back to the bundled copy.
         # "local": only the copy bundled in this repository.
         self.site_data_source = os.getenv("SITE_DATA_SOURCE", "live").strip().lower()
+        # Additional sites kept in web/extra_sites.json.
+        self.extra_sites = _bool("EXTRA_SITES", True)
         # Optional comma-separated subset of site names (useful for testing).
         self.sites = [s.strip() for s in os.getenv("SITES", "").split(",") if s.strip()]
         # Render sets RENDER=true and puts the real client IP first in X-Forwarded-For.
