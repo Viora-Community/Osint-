@@ -17,6 +17,8 @@ class FakeSites(BaseHTTPRequestHandler):
         status, body = 200 if exists else 404, b"profile"
         if kind == "message":
             status, body = 200, (b"profile" if exists else b"no such user")
+        elif kind == "everyone":
+            status = 200
         elif kind == "redirect" and not exists:
             status = 302
         elif kind in ("403", "429", "500"):
@@ -224,3 +226,13 @@ def test_asking_again_joins_the_same_search_instead_of_being_busy(base):
         assert first.json()["id"] == again.json()["id"]
         assert client.post("/api/search", json={"username": "bob"}).status_code == 503
         finish(client, first.json()["id"])
+
+
+def test_a_site_that_finds_any_username_is_not_reported_as_found(base):
+    from web.engine import check_site
+
+    soft = {"urlMain": base, "url": f"{base}/everyone/{{}}", "errorType": "status_code", "regexCheck": "^[a-z]+$"}
+    real = {"urlMain": base, "url": f"{base}/status/{{}}", "errorType": "status_code"}
+    result = check_site("alice", "Soft", soft, 2)
+    assert result["status"] == "unverified" and "any username" in result["reason"]
+    assert check_site("alice", "Real", real, 2)["status"] == "found"

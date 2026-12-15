@@ -12,7 +12,9 @@ import copy
 import json
 import logging
 import os
+import re
 import secrets
+import string
 import threading
 import time
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -166,7 +168,46 @@ def check_extra(username: str, info: dict, timeout: int) -> dict:
     return out
 
 
+CONTROL_TTL = 3600
+_controls: dict[tuple, tuple[float, bool]] = {}  # site -> (when, it "finds" names that don't exist)
+
+
+def control_name(info: dict) -> Optional[str]:
+    """A random username that nobody has, in a shape the site allows."""
+    pattern = info.get("regexCheck")
+    for alphabet, length in ((string.ascii_lowercase, 14), (string.ascii_lowercase, 10),
+                             (string.ascii_lowercase, 7), (string.digits, 12)):
+        name = "".join(secrets.choice(alphabet) for _ in range(length))
+        if not pattern or re.search(pattern, name):
+            return name
+    return None
+
+
+def finds_anyone(name: str, info: dict, timeout: int) -> bool:
+    """Whether this site also reports a profile for a made-up username. Only clear answers are remembered."""
+    key = (name, info.get("url"), info.get("urlProbe"))
+    known = _controls.get(key)
+    if known and time.monotonic() - known[0] < CONTROL_TTL:
+        return known[1]
+    made_up = control_name(info)
+    if not made_up:
+        return False
+    status = probe_site(made_up, name, info, timeout)["status"]
+    if status in ("found", "not_found"):
+        _controls[key] = (time.monotonic(), status == "found")
+    return status == "found"
+
+
 def check_site(username: str, name: str, info: dict, timeout: int) -> dict:
+    """One site's verdict. A match is double-checked, because some sites show a "profile" for any name."""
+    result = probe_site(username, name, info, timeout)
+    if result["status"] == "found" and finds_anyone(name, info, timeout):
+        result["status"] = "unverified"
+        result["reason"] = "This site reports a profile for any username, so the match can't be trusted."
+    return result
+
+
+def probe_site(username: str, name: str, info: dict, timeout: int) -> dict:
     result = {
         "site": name,
         "url_main": info.get("urlMain", ""),

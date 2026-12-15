@@ -4,7 +4,9 @@ A light-mode web interface for [Sherlock](https://github.com/sherlock-project/sh
 the open-source username search tool. Enter a username, watch each site get
 checked, then filter, copy or export the matches.
 
-The search engine is upstream Sherlock, unmodified. Everything added lives in
+The search engine is upstream Sherlock, unmodified. Each match is double-checked
+against a random username; a site that "finds" that one too is shown as
+unverified. Everything added lives in
 `web/`, plus `requirements*.txt`, `render.yaml`, `.env.example` and this file.
 `web/extra_sites.json` adds sites from
 [WhatsMyName](https://github.com/WebBreacher/WhatsMyName) by Micah Hoffman,
