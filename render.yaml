@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: sherlock-web
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn web.app:app --host 0.0.0.0 --port $PORT --workers 1 --no-access-log
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: SITE_TIMEOUT
+        value: "10"
+      - key: SEARCH_TIMEOUT
+        value: "240"
+      - key: WORKERS
+        value: "16"
+      - key: MAX_CONCURRENT_SEARCHES
+        value: "2"
+      - key: RATE_LIMIT_SEARCHES
+        value: "5"
+      - key: RATE_LIMIT_WINDOW
+        value: "600"

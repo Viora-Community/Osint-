@@ -1,0 +1,149 @@
+"""FastAPI application: JSON API plus the static frontend."""
+from __future__ import annotations
+
+import logging
+import re
+import threading
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Optional
+
+from fastapi import FastAPI, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from web.config import Settings
+from web.engine import Busy, JobManager, SiteCatalog
+from web.ratelimit import RateLimiter
+
+STATIC = Path(__file__).parent / "static"
+# No slashes, spaces or URL metacharacters: the value is placed into site URLs,
+# sometimes as a subdomain. Must start and end with a letter, digit or underscore.
+USERNAME_RE = re.compile(r"[A-Za-z0-9_](?:[A-Za-z0-9._-]{0,37}[A-Za-z0-9_])?")
+CSP = (
+    "default-src 'self'; img-src 'self' data: https://icons.duckduckgo.com https://*.ip3.icons.duckduckgo.com; "
+    "style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; "
+    "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+)
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+
+class SearchRequest(BaseModel):
+    username: str = Field(max_length=200)
+
+
+def error(status: int, code: str, message: str, retry_after: Optional[int] = None) -> JSONResponse:
+    headers = {"Retry-After": str(retry_after)} if retry_after else None
+    return JSONResponse({"error": {"code": code, "message": message}}, status, headers=headers)
+
+
+def create_app(settings: Optional[Settings] = None) -> FastAPI:
+    settings = settings or Settings()
+    catalog = SiteCatalog(settings)
+    jobs = JobManager(settings, catalog)
+    per_client = RateLimiter(settings.rate_limit_searches, settings.rate_limit_window)
+    overall = RateLimiter(settings.global_rate_limit, settings.rate_limit_window)
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        # Warm the site list without delaying the port from opening.
+        threading.Thread(target=catalog.get, daemon=True).start()
+        yield
+        for job in list(jobs.jobs.values()):
+            job.cancel.set()
+        jobs.pool.shutdown(wait=False, cancel_futures=True)
+
+    app = FastAPI(title="Sherlock Web", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.jobs = jobs
+
+    def client_ip(request: Request) -> str:
+        if settings.trust_proxy:
+            forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+            if forwarded:
+                return forwarded[:64]
+        return request.client.host if request.client else "unknown"
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers["Content-Security-Policy"] = CSP
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        elif not request.url.path.startswith("/static/fonts/"):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_request: Request, _exc: RequestValidationError):
+        return error(422, "invalid_request", "Send a JSON body with a \"username\" string.")
+
+    @app.get("/healthz")
+    def healthz():
+        return {"ok": True}
+
+    @app.get("/api/config")
+    def config():
+        sites = catalog.get()
+        return {
+            "site_count": len(sites),
+            "site_data": catalog.source,
+            "search_timeout": settings.search_timeout,
+            "github_url": settings.github_url,
+        }
+
+    @app.post("/api/search", status_code=202)
+    def start_search(body: SearchRequest, request: Request):
+        username = body.username.strip().lstrip("@")
+        if not USERNAME_RE.fullmatch(username) or ".." in username:
+            return error(422, "invalid_username",
+                         "Use 1–39 letters, numbers, dots, hyphens or underscores. "
+                         "It can't start or end with a dot or hyphen.")
+        key = client_ip(request)
+        wait = per_client.hit(key)
+        if wait:
+            return error(429, "rate_limited",
+                         f"You've reached the search limit. Try again in {max(1, round(wait / 60))} min.", wait)
+        wait = overall.hit("all")
+        if wait:
+            per_client.refund(key)
+            return error(429, "rate_limited", "The service is at its search limit. Try again shortly.", wait)
+        try:
+            job = jobs.start(username)
+        except Busy:
+            per_client.refund(key)
+            overall.refund("all")
+            return error(503, "busy", "Other searches are running right now. Try again in a minute.", 30)
+        except Exception:
+            logging.getLogger("sherlock.web").exception("Could not start search")
+            return error(500, "server_error", "The search couldn't start. Try again.")
+        return job.snapshot()
+
+    @app.get("/api/search/{job_id}")
+    def get_search(job_id: str, since: int = Query(0, ge=0, le=5000)):
+        job = jobs.get(job_id)
+        if not job:
+            return error(404, "not_found", "That search has expired. Run it again.")
+        return job.snapshot(since)
+
+    @app.delete("/api/search/{job_id}")
+    def cancel_search(job_id: str):
+        job = jobs.get(job_id)
+        if not job:
+            return error(404, "not_found", "That search has expired.")
+        job.cancel.set()
+        return {"ok": True}
+
+    @app.get("/")
+    def index():
+        return FileResponse(STATIC / "index.html")
+
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    return app
+
+
+app = create_app()

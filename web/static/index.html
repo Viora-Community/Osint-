@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <title>Sherlock: Discover your digital footprint</title>
+  <meta name="description" content="Search a username across hundreds of websites and discover publicly available profile matches.">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body data-view="home">
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="wrap nav-row">
+      <a class="brand" href="#home" data-nav>
+        <img src="/static/favicon.svg" alt="" width="28" height="28">
+        <span>Sherlock</span>
+      </a>
+      <button class="menu" type="button" aria-expanded="false" aria-controls="links" aria-label="Menu"><i></i><i></i></button>
+      <nav id="links" class="links" aria-label="Main">
+        <a href="#home" data-nav>Home</a>
+        <a href="#features" data-nav>Features</a>
+        <a href="#how" data-nav>How It Works</a>
+        <a href="#about" data-nav>About</a>
+        <a class="btn btn-ghost gh" data-github href="https://github.com/sherlock-project/sherlock" target="_blank" rel="noopener">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.83-2.15-.09-.2-.36-1.02.07-2.12 0 0 .67-.22 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z"/></svg>
+          GitHub
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="stage" id="home" aria-label="Username search">
+      <div class="glow" aria-hidden="true"></div>
+      <div class="wrap stage-inner">
+        <div class="hero-copy">
+          <h1>Discover Your Digital Footprint.</h1>
+          <p>Search a username across hundreds of websites and discover publicly available profile matches.</p>
+        </div>
+
+        <form class="search" id="search" novalidate autocomplete="off">
+          <span class="lens" aria-hidden="true">
+            <span class="lens-ring"></span>
+            <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle class="lens-glass" cx="10.5" cy="10.5" r="6.5"/><path class="lens-handle" d="m15.5 15.5 5 5"/>
+            </svg>
+          </span>
+          <label class="sr" for="username">Username</label>
+          <input id="username" name="username" type="text" maxlength="40" spellcheck="false" autocapitalize="none" autocorrect="off" enterkeyhint="search" placeholder="Enter a username">
+          <button class="btn btn-primary" type="submit"><span class="go-label">Search</span></button>
+        </form>
+        <p class="form-error" id="form-error" role="alert"></p>
+
+        <div class="scan" id="scan" hidden>
+          <div class="scan-head">
+            <p class="scan-status" id="scan-status" aria-live="polite">Starting the search</p>
+            <p class="scan-count"><strong id="scan-done">0</strong> of <span id="scan-total">0</span> checked</p>
+          </div>
+          <div class="bar" role="progressbar" aria-label="Search progress" aria-valuemin="0" aria-valuemax="100" id="bar"><i id="bar-fill"></i></div>
+        </div>
+
+        <figure class="field-wrap">
+          <div class="field" id="field" aria-hidden="true"></div>
+          <figcaption id="field-note">Loading the site list</figcaption>
+          <ul class="legend">
+            <li><i class="dot found"></i>Found <b id="live-found">0</b></li>
+            <li><i class="dot not_found"></i>Not found</li>
+            <li><i class="dot unverified"></i>Couldn't verify</li>
+          </ul>
+        </figure>
+
+        <div class="live" id="live" hidden>
+          <div class="live-grid" id="live-grid"></div>
+          <button class="btn btn-ghost" type="button" id="cancel">Cancel search</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="results" id="results" hidden aria-label="Search results">
+      <div class="wrap">
+        <div class="results-head">
+          <div>
+            <h2 id="results-title" tabindex="-1">Results</h2>
+            <p id="results-note"></p>
+          </div>
+          <button class="btn btn-primary" type="button" id="again">Search again</button>
+        </div>
+
+        <dl class="stats">
+          <div class="stat-user"><dt>Username searched</dt><dd id="s-user"></dd></div>
+          <div class="stat-found"><dt>Matches found</dt><dd id="s-found">0</dd></div>
+          <div><dt>Websites checked</dt><dd><span id="s-checked">0</span><small id="s-total"></small></dd></div>
+          <div><dt>Search duration</dt><dd><span id="s-time">0</span><small>seconds</small></dd></div>
+        </dl>
+
+        <div class="toolbar">
+          <div class="tabs" id="tabs" role="group" aria-label="Filter by status"></div>
+          <div class="tools">
+            <label class="sr" for="filter">Filter results</label>
+            <input id="filter" type="search" placeholder="Filter by site name">
+            <label class="sr" for="sort">Sort results</label>
+            <select id="sort">
+              <option value="az">Name, A to Z</option>
+              <option value="za">Name, Z to A</option>
+              <option value="fast">Fastest response</option>
+              <option value="status">Status</option>
+            </select>
+          </div>
+          <div class="exports">
+            <button class="btn btn-ghost" type="button" id="copy">Copy results</button>
+            <button class="btn btn-ghost" type="button" id="json">Export JSON</button>
+            <button class="btn btn-ghost" type="button" id="csv">Export CSV</button>
+          </div>
+        </div>
+
+        <ul class="cards" id="cards"></ul>
+        <div class="empty" id="empty" hidden><h3 id="empty-title"></h3><p id="empty-text"></p></div>
+        <button class="btn btn-ghost more" type="button" id="more" hidden>Show more</button>
+        <p class="caveat">A match means a public page exists for this username. It doesn't show that the same person owns each account.</p>
+      </div>
+    </section>
+
+    <div class="marketing" id="marketing">
+      <section class="section wrap" id="features">
+        <h2>Built on the real Sherlock engine</h2>
+        <div class="features">
+          <article><h3>Live results</h3><p>Every dot and card comes from a request made during your search. Matches appear as sites answer.</p></article>
+          <article><h3>Honest statuses</h3><p>When a site blocks, throttles or times out, it's marked “couldn't verify” instead of “not found”.</p></article>
+          <article><h3>Take it with you</h3><p>Copy the matches, or export the full report as JSON or CSV.</p></article>
+          <article><h3>Public pages only</h3><p>No logins, no private data, and no workarounds for sites that block automated checks.</p></article>
+        </div>
+      </section>
+
+      <section class="section section-tint" id="how">
+        <div class="wrap">
+          <h2>How it works</h2>
+          <ol class="steps">
+            <li><h3>Enter a username</h3><p>Type the handle exactly as it would appear in a profile address.</p></li>
+            <li><h3>Sherlock checks each site</h3><p>The server asks each site's public profile page whether that name exists.</p></li>
+            <li><h3>Review the matches</h3><p>Open the profiles, filter the list, and confirm which ones belong together.</p></li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section wrap about" id="about">
+        <h2>About</h2>
+        <div>
+          <p>This is a web interface for <a href="https://github.com/sherlock-project/sherlock" target="_blank" rel="noopener">the Sherlock Project</a>, the open-source username search tool released under the MIT License. It isn't an official product of that project.</p>
+          <p>Use it to audit your own presence, check whether a name is taken, or do research you have a legitimate reason to do. Don't use it to harass, stalk or profile anyone, and follow each website's terms.</p>
+          <p>Searches are held in server memory for a short time and then discarded. Site icons on result cards are loaded from DuckDuckGo's icon service.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <span>Sherlock web interface</span>
+      <span>Engine © Sherlock Project, MIT License</span>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript">This search needs JavaScript. Turn it on and reload the page.</p></noscript>
+</body>
+</html>
