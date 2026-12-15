@@ -33,6 +33,9 @@ class Settings:
         self.sites = [s.strip() for s in os.getenv("SITES", "").split(",") if s.strip()]
         # Render sets RENDER=true and puts the real client IP first in X-Forwarded-For.
         self.trust_proxy = _bool("TRUST_PROXY", _bool("RENDER", False))
+        # Optional shared secret for the Viora auth server. When a request carries it (X-Viora-Key), the
+        # per-user id in X-Viora-User is used for rate limiting instead of the caller's IP address.
+        self.viora_api_key = os.getenv("VIORA_API_KEY", "").strip()
         self.github_url = os.getenv("GITHUB_URL", "https://github.com/sherlock-project/sherlock")
         if not self.github_url.startswith("https://"):
             self.github_url = "https://github.com/sherlock-project/sherlock"
