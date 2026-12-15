@@ -6,7 +6,8 @@ checked, then filter, copy or export the matches.
 
 The search engine is upstream Sherlock, unmodified. Everything added lives in
 `web/`, plus `requirements*.txt`, `render.yaml`, `.env.example` and this file.
-The Sherlock CLI still works as before; its own documentation is in
+Upstream's GitHub Actions workflows are removed so they don't run from this
+repository. The Sherlock CLI still works as before; its own documentation is in
 [`docs/README.md`](docs/README.md).
 
 ## Run it locally
@@ -24,17 +25,10 @@ Open http://localhost:8000.
 
 ## Deploy to Render
 
-1. Fork `sherlock-project/sherlock` on GitHub.
-2. Push this code to your fork (from the delivered folder):
-
-   ```bash
-   git remote add fork https://github.com/YOUR-NAME/sherlock.git
-   git push fork web-app:master
-   ```
-
-3. In Render, choose **New > Blueprint** and select the fork. Render reads
-   `render.yaml`.
-4. Optionally set `GITHUB_URL` to your fork so the GitHub button points there.
+1. In Render, choose **New > Blueprint** and select this repository. Render
+   reads `render.yaml`.
+2. Optionally set `GITHUB_URL` to this repository so the GitHub button points
+   here.
 
 To set it up by hand instead, create a **Web Service** with:
 
