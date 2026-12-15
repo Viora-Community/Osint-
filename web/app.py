@@ -1,6 +1,7 @@
 """FastAPI application: JSON API plus the static frontend."""
 from __future__ import annotations
 
+import hmac
 import logging
 import re
 import threading
@@ -22,6 +23,7 @@ STATIC = Path(__file__).parent / "static"
 # No slashes, spaces or URL metacharacters: the value is placed into site URLs,
 # sometimes as a subdomain. Must start and end with a letter, digit or underscore.
 USERNAME_RE = re.compile(r"[A-Za-z0-9_](?:[A-Za-z0-9._-]{0,37}[A-Za-z0-9_])?")
+VIORA_USER_RE = re.compile(r"[A-Za-z0-9_-]{8,64}")  # pseudonymous id sent by the Viora auth server
 CSP = (
     "default-src 'self'; img-src 'self' data: https://icons.duckduckgo.com https://*.ip3.icons.duckduckgo.com; "
     "style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; "
@@ -60,6 +62,14 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     app.state.jobs = jobs
 
     def client_ip(request: Request) -> str:
+        # Viora's server calls from one address for everyone, so it names the user itself (secret-protected).
+        if settings.viora_api_key:
+            user = request.headers.get("x-viora-user", "").strip()
+            supplied = request.headers.get("x-viora-key", "")
+            if VIORA_USER_RE.fullmatch(user) and hmac.compare_digest(
+                supplied.encode(), settings.viora_api_key.encode()
+            ):
+                return f"viora:{user}"
         if settings.trust_proxy:
             forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
             if forwarded:

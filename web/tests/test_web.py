@@ -149,6 +149,39 @@ def test_rate_limit_ignores_spoofed_header_without_proxy(base):
     assert again.status_code == 429 and int(again.headers["Retry-After"]) > 0
 
 
+def test_viora_key_gives_each_user_their_own_rate_limit(base):
+    client = make_client(base, rate_limit_searches=1, trust_proxy=False, site_timeout=1, viora_api_key="s3cret")
+
+    def go(user, key="s3cret"):
+        return client.post("/api/search", json={"username": "alice"},
+                           headers={"X-Viora-Key": key, "X-Viora-User": user})
+
+    first = go("user-aaaaaaaa")
+    assert first.status_code == 202
+    finish(client, first.json()["id"])
+    assert go("user-aaaaaaaa").status_code == 429  # same Viora user: limited
+    other = go("user-bbbbbbbb")                    # another Viora user: own allowance
+    assert other.status_code == 202
+    finish(client, other.json()["id"])
+
+
+def test_viora_headers_are_ignored_without_the_right_key(base):
+    client = make_client(base, rate_limit_searches=1, trust_proxy=False, site_timeout=1, viora_api_key="s3cret")
+    first = client.post("/api/search", json={"username": "alice"},
+                        headers={"X-Viora-Key": "wrong", "X-Viora-User": "user-aaaaaaaa"})
+    finish(client, first.json()["id"])
+    # A wrong key falls back to the caller's address, so changing the claimed user does not help.
+    again = client.post("/api/search", json={"username": "alice"},
+                        headers={"X-Viora-Key": "wrong", "X-Viora-User": "user-bbbbbbbb"})
+    assert again.status_code == 429
+    # With no key configured on the server the headers mean nothing either.
+    open_client = make_client(base, rate_limit_searches=1, trust_proxy=False, site_timeout=1)
+    one = open_client.post("/api/search", json={"username": "alice"}, headers={"X-Viora-User": "user-aaaaaaaa"})
+    finish(open_client, one.json()["id"])
+    two = open_client.post("/api/search", json={"username": "alice"}, headers={"X-Viora-User": "user-bbbbbbbb"})
+    assert two.status_code == 429
+
+
 def test_pages_and_security_headers(base):
     client = make_client(base)
     page = client.get("/")

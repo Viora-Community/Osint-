@@ -30,6 +30,12 @@ Open http://localhost:8000.
 2. Optionally set `GITHUB_URL` to this repository so the GitHub button points
    here.
 
+The Blueprint names the service `sherlock-website`, so Render serves it at
+`https://sherlock-website.onrender.com`. The domain comes from the service name
+in `render.yaml` (`name:`); change it there to change the domain. Renaming a
+service on Render creates a new service, so deploy the new one, point
+`SHERLOCK_URL` on `viora-auth` at it, then delete the old `sherlock-web`.
+
 To set it up by hand instead, create a **Web Service** with:
 
 | Setting | Value |
@@ -70,8 +76,10 @@ jobs and rate limits are held in memory.
 | `INCLUDE_NSFW` | `false` | Include sites Sherlock marks as adult. |
 | `TRUST_PROXY` | on when on Render | Take the visitor IP from `X-Forwarded-For`. Leave off unless a proxy you control sets it. |
 | `GITHUB_URL` | upstream repository | Target of the GitHub button. |
+| `VIORA_API_KEY` | empty (off) | Shared secret for the Viora auth server. A request that sends it as `X-Viora-Key` and a user id as `X-Viora-User` is rate limited per Viora user instead of per IP address. Without it those headers are ignored. Set the same value as `SHERLOCK_API_KEY` on `viora-auth`. |
 
-The app needs no API keys or secrets.
+The app needs no API keys or secrets. `VIORA_API_KEY` is only for the optional
+Viora connection.
 
 ## API
 
