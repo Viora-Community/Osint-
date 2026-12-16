@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 from web.config import Settings
 from web.engine import Busy, JobManager, SiteCatalog
 from web.ratelimit import RateLimiter
+from web.tools import ToolError, domain_report, website_report
 
 STATIC = Path(__file__).parent / "static"
 # No slashes, spaces or URL metacharacters: the value is placed into site URLs,
@@ -26,7 +27,7 @@ USERNAME_RE = re.compile(r"[A-Za-z0-9_](?:[A-Za-z0-9._-]{0,37}[A-Za-z0-9_])?")
 VIORA_USER_RE = re.compile(r"[A-Za-z0-9_-]{8,64}")  # pseudonymous id sent by the Viora auth server
 CSP = (
     "default-src 'self'; img-src 'self' data: https://icons.duckduckgo.com https://*.ip3.icons.duckduckgo.com; "
-    "style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; "
+    "style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self' https://api.pwnedpasswords.com; "
     "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 )
 
@@ -35,6 +36,10 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 
 class SearchRequest(BaseModel):
     username: str = Field(max_length=200)
+
+
+class DomainRequest(BaseModel):
+    domain: str = Field(max_length=300)
 
 
 def error(status: int, code: str, message: str, retry_after: Optional[int] = None) -> JSONResponse:
@@ -47,6 +52,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     catalog = SiteCatalog(settings)
     jobs = JobManager(settings, catalog)
     per_client = RateLimiter(settings.rate_limit_searches, settings.rate_limit_window)
+    tool_limit = RateLimiter(20, settings.rate_limit_window)
     overall = RateLimiter(settings.global_rate_limit, settings.rate_limit_window)
 
     @asynccontextmanager
@@ -150,6 +156,30 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             return error(404, "not_found", "That search has expired.")
         job.cancel.set()
         return {"ok": True}
+
+    def run_tool(tool, value: str, request: Request):
+        wait = tool_limit.hit(client_ip(request))
+        if wait:
+            return error(429, "rate_limited", f"Too many checks. Try again in {max(1, round(wait / 60))} min.", wait)
+        try:
+            return tool(value)
+        except ToolError as problem:
+            return error(422, "invalid_domain", str(problem))
+        except Exception:
+            logging.getLogger("sherlock.web").exception("Tool failed")
+            return error(500, "server_error", "That check couldn't run. Try again.")
+
+    @app.post("/api/tools/domain")
+    def tool_domain(body: DomainRequest, request: Request):
+        return run_tool(domain_report, body.domain, request)
+
+    @app.post("/api/tools/website")
+    def tool_website(body: DomainRequest, request: Request):
+        return run_tool(website_report, body.domain, request)
+
+    @app.get("/tools")
+    def tools_page():
+        return FileResponse(STATIC / "tools.html")
 
     @app.get("/")
     def index():
