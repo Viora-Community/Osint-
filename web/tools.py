@@ -10,7 +10,7 @@ import ssl
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Optional
-from urllib.parse import urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 import requests
 
@@ -140,3 +140,96 @@ def website_report(value: str) -> dict:
         "certificate": {"issuer": issuer.get("organizationName", ""), "days_left": int((expires - time.time()) // 86400)},
         "headers": [{"name": name, "present": name.lower() in headers, "why": why} for name, why in SECURITY_HEADERS.items()],
     }
+
+
+class _PinnedPlain(http.client.HTTPConnection):
+    """The plain-HTTP form of _Pinned."""
+
+    def __init__(self, host: str, address: str) -> None:
+        super().__init__(host, 80, timeout=8)
+        self.address = address
+
+    def connect(self) -> None:
+        self.sock = socket.create_connection((self.address, self.port), self.timeout)
+
+
+def trace_link(value: str) -> dict:
+    """Follows a link one redirect at a time, checking every hop before it is contacted."""
+    url = value.strip()
+    if "://" not in url:
+        url = "https://" + url
+    hops: list[dict] = []
+    for _ in range(8):
+        try:
+            parts = urlsplit(url)
+            port = parts.port
+        except ValueError:
+            raise ToolError("Enter a web link such as https://example.com/page.") from None
+        default = {"http": 80, "https": 443}.get(parts.scheme)
+        if not default or port not in (None, default) or "@" in parts.netloc:
+            raise ToolError("Only ordinary http and https links can be traced.")
+        host = clean_host(parts.hostname or "")
+        address = public_address(host, default)
+        kind = _Pinned if parts.scheme == "https" else _PinnedPlain
+        connection = kind(host, address)
+        path = quote(parts.path or "/", safe="/%:@!$&'()*+,;=-._~")
+        if parts.query:
+            path += "?" + quote(parts.query, safe="/%:@!$&'()*+,;=-._~?")
+        try:
+            connection.request("GET", path, headers={"User-Agent": "Sherlock-Web link check"})
+            reply = connection.getresponse()
+            status, location = reply.status, reply.getheader("location", "")
+        except (OSError, http.client.HTTPException):
+            hops.append({"url": url[:500], "status": None})
+            return {"hops": hops, "complete": False}
+        finally:
+            connection.close()
+        hops.append({"url": url[:500], "status": status})
+        if status not in (301, 302, 303, 307, 308) or not location:
+            return {"hops": hops, "complete": True}
+        url = urljoin(url, location)[:2000]
+    return {"hops": hops, "complete": False}
+
+
+def network_report(value: str) -> dict:
+    """Which network an address belongs to. Contact entries are never returned."""
+    text = value.strip()
+    try:
+        address = ipaddress.ip_address(text)
+    except ValueError:
+        address = ipaddress.ip_address(public_address(clean_host(text), 443))
+    if not address.is_global or address.is_multicast:
+        raise ToolError("Enter a public IP address or a domain name.")
+    try:
+        reply = requests.get(f"https://rdap.org/ip/{address}", timeout=10, headers={"Accept": "application/rdap+json"})
+        data = reply.json() if reply.status_code == 200 else None
+    except (requests.RequestException, ValueError):
+        data = None
+    if not isinstance(data, dict):
+        return {"address": str(address), "network": None}
+    keys = {"name": "name", "country": "country", "start": "startAddress", "end": "endAddress", "type": "type"}
+    return {"address": str(address), "network": {k: str(data.get(v, ""))[:120] for k, v in keys.items()}}
+
+
+def archive_report(value: str) -> dict:
+    """The oldest and newest Internet Archive copies of a site's front page."""
+    host = clean_host(value)
+
+    def closest(timestamp: str) -> Optional[dict]:
+        reply = requests.get("https://archive.org/wayback/available",
+                             params={"url": host, "timestamp": timestamp}, timeout=10)
+        reply.raise_for_status()
+        found = reply.json().get("archived_snapshots", {}).get("closest")
+        if not found:
+            return None
+        stamp = str(found.get("timestamp", ""))
+        link = str(found.get("url", "")).replace("http://", "https://", 1)
+        if not link.startswith("https://web.archive.org/"):
+            return None
+        return {"date": f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:8]}", "url": link[:500]}
+
+    try:
+        oldest, newest = closest("19960101"), closest("99991231")
+    except (requests.RequestException, ValueError, AttributeError):
+        raise ToolError("The web archive didn't answer. Try again shortly.") from None
+    return {"domain": host, "oldest": oldest, "newest": newest}

@@ -32,6 +32,24 @@
         ...section('Security headers', r.headers.map((h) => [`${h.present ? '✓' : '✕'} ${h.name}. ${h.why}`, h.present ? 'good' : 'bad'])),
       ];
     },
+    link: (r) => [
+      ...section('Route', r.hops.map((h, i) => [`${i + 1}. ${h.status ?? 'no answer'}  ${h.url}`, h.url.startsWith('http://') ? 'bad' : undefined])),
+      el('p', r.complete ? 'That is the final stop.' : "The trace stopped before reaching a final page.", r.complete ? 'good' : 'bad'),
+    ],
+    network: (r) => {
+      const n = r.network;
+      return section(r.address, n ? [[`Network: ${n.name || 'not listed'}`], [`Country: ${n.country || 'not listed'}`], [`Range: ${n.start} to ${n.end}`], [`Type: ${n.type || 'not listed'}`]] : [['No registration record available']]);
+    },
+    archive: (r) => [['Oldest copy', r.oldest], ['Newest copy', r.newest]].flatMap(([title, copy]) => {
+      if (!copy) return section(title, []);
+      const link = el('a', `${copy.date} (open)`);
+      link.href = copy.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      const p = el('p');
+      p.append(link);
+      return [el('h3', title), p];
+    }),
   };
 
   for (const form of document.querySelectorAll('form[data-api]')) {
@@ -70,55 +88,6 @@
       field.value = '';
     } catch {
       out.replaceChildren(el('p', "Couldn't reach the breach service. Try again.", 'bad'));
-    }
-  });
-
-  // Says what kinds of hidden detail a JPEG holds, without showing the location itself.
-  function exifSummary(buffer) {
-    const view = new DataView(buffer);
-    const found = [];
-    if (view.byteLength < 4 || view.getUint16(0) !== 0xffd8) return found;
-    for (let at = 2; at + 4 <= view.byteLength && view.getUint8(at) === 0xff;) {
-      const marker = view.getUint8(at + 1), size = view.getUint16(at + 2);
-      if (marker === 0xda) break;
-      const tiff = at + 10;
-      if (marker === 0xe1 && tiff + 8 <= view.byteLength && view.getUint32(at + 4) === 0x45786966) {
-        const little = view.getUint16(tiff) === 0x4949;
-        const ifd = tiff + view.getUint32(tiff + 4, little);
-        const count = ifd + 2 <= view.byteLength ? view.getUint16(ifd, little) : 0;
-        const tags = new Set();
-        for (let n = 0; n < count && ifd + 14 + n * 12 <= view.byteLength; n++) tags.add(view.getUint16(ifd + 2 + n * 12, little));
-        if (tags.has(0x8825)) found.push('Location (GPS)');
-        if (tags.has(0x010f) || tags.has(0x0110)) found.push('Camera or phone model');
-        if (tags.has(0x0132) || tags.has(0x8769)) found.push('Date and camera settings');
-        if (!found.length) found.push('Other photo details');
-      }
-      at += 2 + size;
-    }
-    return found;
-  }
-
-  const photo = document.getElementById('photo');
-  photo.querySelector('input').addEventListener('change', async (event) => {
-    const file = event.target.files[0], out = photo.parentElement.querySelector('.out');
-    if (!file) return;
-    try {
-      const found = exifSummary(await file.arrayBuffer());
-      const image = await createImageBitmap(file);
-      const canvas = el('canvas');
-      canvas.width = image.width;
-      canvas.height = image.height;
-      canvas.getContext('2d').drawImage(image, 0, 0);
-      const type = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
-      const clean = await new Promise((done) => canvas.toBlob(done, type, 0.92));
-      const link = el('a', 'Download clean copy', 'btn btn-ghost');
-      link.href = URL.createObjectURL(clean);
-      link.download = type === 'image/jpeg' ? 'clean-photo.jpg' : 'clean-photo.png';
-      const summary = file.type !== 'image/jpeg' ? el('p', 'Hidden details can only be listed for JPEG photos. The clean copy removes them for any type.')
-        : found.length ? list(found.map((f) => [`Contains: ${f}`, 'bad'])) : el('p', 'No camera details found.', 'good');
-      out.replaceChildren(summary, link);
-    } catch {
-      out.replaceChildren(el('p', "That file couldn't be read as a photo.", 'bad'));
     }
   });
 })();

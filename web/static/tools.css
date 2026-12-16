@@ -11,4 +11,7 @@
 .out h3{font-size:13px;color:var(--slate);margin-top:14px}
 .out ul{list-style:none}
 .out li{padding:4px 0;border-bottom:1px solid var(--line)}
+.stack{flex-direction:column}
+.tool textarea{width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font:12px/1.5 ui-monospace,monospace;resize:vertical}
+.out .btn{margin:12px 8px 0 0}
 .good{color:#127a5a}.bad{color:#b4232f}

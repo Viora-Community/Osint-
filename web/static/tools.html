@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/static/styles.css">
   <link rel="stylesheet" href="/static/tools.css">
   <script src="/static/tools.js" defer></script>
+  <script src="/static/metadata.js" defer></script>
 </head>
 <body>
   <header class="nav">
@@ -20,7 +21,7 @@
 
   <main class="wrap tools-page">
     <h1>Tools</h1>
-    <p class="lead">Check a domain, a website, a password or your own photo.</p>
+    <p class="lead">Check files, emails, links, domains, networks and passwords.</p>
 
     <div class="tool-grid">
       <section class="tool">
@@ -45,9 +46,37 @@
       </section>
 
       <section class="tool">
-        <h2>Photo privacy</h2>
-        <p>See whether a photo carries hidden details such as location, and save a clean copy. The photo stays on your device.</p>
-        <form id="photo"><label class="sr" for="f">Photo</label><input id="f" type="file" accept="image/jpeg,image/png,image/webp"></form>
+        <h2>File metadata extractor</h2>
+        <p>Read the hidden details in a photo, PDF or Office file: camera, dates, location, author and fingerprint. The file stays on your device.</p>
+        <form id="meta"><label class="sr" for="f">File</label><input id="f" type="file"></form>
+        <div class="out" aria-live="polite"></div>
+      </section>
+
+      <section class="tool">
+        <h2>Email header analyser</h2>
+        <p>Paste the headers of a suspicious email to see who it claims to be from, whether it passed sender checks and the route it took. Nothing is uploaded.</p>
+        <form id="mail" class="stack"><label class="sr" for="m">Email headers</label><textarea id="m" rows="5" spellcheck="false" placeholder="Paste the full headers" required></textarea><button class="btn btn-primary">Analyse</button></form>
+        <div class="out" aria-live="polite"></div>
+      </section>
+
+      <section class="tool">
+        <h2>Link tracer</h2>
+        <p>See where a short or suspicious link really leads, without opening it in your browser.</p>
+        <form data-api="link"><label class="sr" for="d3">Link</label><input id="d3" placeholder="https://example.com/abc" autocapitalize="none" spellcheck="false" maxlength="2000" required><button class="btn btn-primary">Trace</button></form>
+        <div class="out" aria-live="polite"></div>
+      </section>
+
+      <section class="tool">
+        <h2>Network lookup</h2>
+        <p>Which network and country an IP address or domain is registered to.</p>
+        <form data-api="network"><label class="sr" for="d4">IP address or domain</label><input id="d4" placeholder="1.1.1.1 or example.com" autocapitalize="none" spellcheck="false" maxlength="300" required><button class="btn btn-primary">Look up</button></form>
+        <div class="out" aria-live="polite"></div>
+      </section>
+
+      <section class="tool">
+        <h2>Web archive</h2>
+        <p>The oldest and newest saved copies of a website.</p>
+        <form data-api="archive"><label class="sr" for="d5">Website</label><input id="d5" placeholder="example.com" autocapitalize="none" spellcheck="false" maxlength="300" required><button class="btn btn-primary">Find</button></form>
         <div class="out" aria-live="polite"></div>
       </section>
     </div>
