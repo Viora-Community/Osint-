@@ -198,9 +198,22 @@ def finds_anyone(name: str, info: dict, timeout: int) -> bool:
     return status == "found"
 
 
+RETRY_PAUSE = 1.0
+
+
+def passing_failure(result: dict) -> bool:
+    """A check that may well work a moment later: no answer at all, a rate limit or a server error."""
+    if result["status"] != "unverified" or "bot protection" in (result["reason"] or ""):
+        return False
+    return result["http_status"] in (None, 408, 429, 500, 502, 503, 504)
+
+
 def check_site(username: str, name: str, info: dict, timeout: int) -> dict:
     """One site's verdict. A match is double-checked, because some sites show a "profile" for any name."""
     result = probe_site(username, name, info, timeout)
+    if passing_failure(result):
+        time.sleep(RETRY_PAUSE)
+        result = probe_site(username, name, info, timeout)
     if result["status"] == "found" and finds_anyone(name, info, timeout):
         result["status"] = "unverified"
         result["reason"] = "This site reports a profile for any username, so the match can't be trusted."

@@ -11,12 +11,17 @@ from web.config import Settings
 
 
 class FakeSites(BaseHTTPRequestHandler):
+    flaky_hits = 0
+
     def _reply(self):
         kind, _, user = self.path.strip("/").partition("/")
         exists = user == "alice"
         status, body = 200 if exists else 404, b"profile"
         if kind == "message":
             status, body = 200, (b"profile" if exists else b"no such user")
+        elif kind == "flaky":
+            FakeSites.flaky_hits += 1
+            status = 503 if FakeSites.flaky_hits == 1 else 200
         elif kind == "everyone":
             status = 200
         elif kind == "redirect" and not exists:
@@ -236,3 +241,12 @@ def test_a_site_that_finds_any_username_is_not_reported_as_found(base):
     result = check_site("alice", "Soft", soft, 2)
     assert result["status"] == "unverified" and "any username" in result["reason"]
     assert check_site("alice", "Real", real, 2)["status"] == "found"
+
+
+def test_a_passing_failure_is_tried_again(base):
+    from web.engine import check_site
+
+    flaky = {"urlMain": base, "url": f"{base}/flaky/{{}}", "errorType": "status_code", "regexCheck": "^alice$"}
+    FakeSites.flaky_hits = 0
+    assert check_site("alice", "Flaky", flaky, 2)["status"] == "found"
+    assert FakeSites.flaky_hits == 2
