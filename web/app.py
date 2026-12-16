@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from web.config import Settings
 from web.engine import Busy, JobManager, SiteCatalog
 from web.ratelimit import RateLimiter
-from web.tools import ToolError, domain_report, website_report
+from web.tools import ToolError, archive_report, domain_report, network_report, trace_link, website_report
 
 STATIC = Path(__file__).parent / "static"
 # No slashes, spaces or URL metacharacters: the value is placed into site URLs,
@@ -40,6 +40,10 @@ class SearchRequest(BaseModel):
 
 class DomainRequest(BaseModel):
     domain: str = Field(max_length=300)
+
+
+class LinkRequest(BaseModel):
+    domain: str = Field(max_length=2000)  # a full link; same field name as the other tools
 
 
 def error(status: int, code: str, message: str, retry_after: Optional[int] = None) -> JSONResponse:
@@ -176,6 +180,18 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     @app.post("/api/tools/website")
     def tool_website(body: DomainRequest, request: Request):
         return run_tool(website_report, body.domain, request)
+
+    @app.post("/api/tools/link")
+    def tool_link(body: LinkRequest, request: Request):
+        return run_tool(trace_link, body.domain, request)
+
+    @app.post("/api/tools/network")
+    def tool_network(body: DomainRequest, request: Request):
+        return run_tool(network_report, body.domain, request)
+
+    @app.post("/api/tools/archive")
+    def tool_archive(body: DomainRequest, request: Request):
+        return run_tool(archive_report, body.domain, request)
 
     @app.get("/tools")
     def tools_page():
