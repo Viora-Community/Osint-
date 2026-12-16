@@ -1,0 +1,14 @@
+.tools-page{padding:48px 0 88px}
+.tools-page h1{font-size:clamp(34px,5vw,52px)}
+.lead{color:var(--slate);margin:8px 0 32px}
+.tool-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:18px;align-items:start}
+.tool{padding:22px;border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);min-width:0;overflow-wrap:anywhere}
+.tool h2{font-size:21px}
+.tool>p{color:var(--slate);font-size:14px;margin:6px 0 14px}
+.tool form{display:flex;gap:8px}
+.tool input{flex:1;min-width:0;min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--white)}
+.out{margin-top:14px;font-size:14px}
+.out h3{font-size:13px;color:var(--slate);margin-top:14px}
+.out ul{list-style:none}
+.out li{padding:4px 0;border-bottom:1px solid var(--line)}
+.good{color:#127a5a}.bad{color:#b4232f}

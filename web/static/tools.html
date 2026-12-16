@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Sherlock: Tools</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/tools.css">
+  <script src="/static/tools.js" defer></script>
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-row">
+      <a class="brand" href="/"><img src="/static/favicon.svg" alt="" width="28" height="28"><span>Sherlock</span></a>
+      <a class="btn btn-ghost" href="/">Username search</a>
+    </div>
+  </header>
+
+  <main class="wrap tools-page">
+    <h1>Tools</h1>
+    <p class="lead">Check a domain, a website, a password or your own photo.</p>
+
+    <div class="tool-grid">
+      <section class="tool">
+        <h2>Domain lookup</h2>
+        <p>Registrar, dates, DNS records and email spoofing protection.</p>
+        <form data-api="domain"><label class="sr" for="d1">Domain</label><input id="d1" placeholder="example.com" autocapitalize="none" spellcheck="false" maxlength="300" required><button class="btn btn-primary">Look up</button></form>
+        <div class="out" aria-live="polite"></div>
+      </section>
+
+      <section class="tool">
+        <h2>Website security check</h2>
+        <p>Certificate and the security headers a site sends.</p>
+        <form data-api="website"><label class="sr" for="d2">Website</label><input id="d2" placeholder="example.com" autocapitalize="none" spellcheck="false" maxlength="300" required><button class="btn btn-primary">Check</button></form>
+        <div class="out" aria-live="polite"></div>
+      </section>
+
+      <section class="tool">
+        <h2>Leaked password check</h2>
+        <p>Has a password of yours appeared in a data breach? It never leaves your device; only 5 characters of its fingerprint are sent to Have I Been Pwned.</p>
+        <form id="pw"><label class="sr" for="p">Password</label><input id="p" type="password" autocomplete="off" placeholder="Your password" required><button class="btn btn-primary">Check</button></form>
+        <div class="out" aria-live="polite"></div>
+      </section>
+
+      <section class="tool">
+        <h2>Photo privacy</h2>
+        <p>See whether a photo carries hidden details such as location, and save a clean copy. The photo stays on your device.</p>
+        <form id="photo"><label class="sr" for="f">Photo</label><input id="f" type="file" accept="image/jpeg,image/png,image/webp"></form>
+        <div class="out" aria-live="polite"></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
