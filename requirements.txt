@@ -2,6 +2,10 @@
 fastapi==0.168.1
 uvicorn==0.57.0
 
+# Video captions: NVIDIA's speech client, and a bundled ffmpeg for servers that don't have one installed.
+nvidia-riva-client==2.29.0
+imageio-ffmpeg==0.8.2
+
 # Sherlock runtime dependencies (mirrors pyproject.toml). The package itself is
 # imported straight from this repository, so it is not listed here.
 certifi>=2024.7.4

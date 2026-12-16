@@ -21,7 +21,7 @@
 
   <main class="wrap tools-page">
     <h1>Tools</h1>
-    <p class="lead">Check files, emails, links, domains, networks and passwords.</p>
+    <p class="lead">Check files, emails, links, domains, networks and passwords, or caption a video.</p>
 
     <div class="tool-grid">
       <section class="tool">
@@ -77,6 +77,13 @@
         <h2>Web archive</h2>
         <p>The oldest and newest saved copies of a website.</p>
         <form data-api="archive"><label class="sr" for="d5">Website</label><input id="d5" placeholder="example.com" autocapitalize="none" spellcheck="false" maxlength="300" required><button class="btn btn-primary">Find</button></form>
+        <div class="out" aria-live="polite"></div>
+      </section>
+
+      <section class="tool">
+        <h2>Video captions</h2>
+        <p>Turn the speech in a video or audio file into captions. The sound is sent to NVIDIA's speech AI to be written out, and the file is deleted as soon as it's done. You get a transcript plus SRT and WebVTT caption files.</p>
+        <form id="cap"><label class="sr" for="c1">Video or audio file</label><input id="c1" type="file" accept="video/*,audio/*,.mkv,.webm,.mp4,.mov,.mp3,.wav,.m4a" required><button class="btn btn-primary">Make captions</button></form>
         <div class="out" aria-live="polite"></div>
       </section>
     </div>

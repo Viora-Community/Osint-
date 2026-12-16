@@ -25,3 +25,6 @@ services:
       # Set the same value as SHERLOCK_API_KEY on viora-auth. Leave unset to disable.
       - key: VIORA_API_KEY
         sync: false
+      # Video captions. Get a key at build.nvidia.com and set it in the Render dashboard; without it the tool is off.
+      - key: NVIDIA_API_KEY
+        sync: false

@@ -64,6 +64,32 @@ jobs and rate limits are held in memory.
 - Many sites treat requests from cloud servers as bots. Expect more
   "couldn't verify" results on Render than from a home connection.
 
+## Video captions
+
+The Tools page has a **Video captions** card. Choose a video or audio file and it
+returns a transcript plus SRT and WebVTT caption files.
+
+How it works: the upload is saved to a temporary folder, ffmpeg pulls out the
+sound as 16 kHz mono in one-minute pieces, and each piece is sent to NVIDIA's
+hosted [Parakeet](https://build.nvidia.com/nvidia/parakeet-tdt-0_6b-v2) speech
+model over gRPC. Word times are joined into captions of at most two lines.
+
+- **Set it up:** create a key at build.nvidia.com and set `NVIDIA_API_KEY`
+  (on Render, in the dashboard; `render.yaml` declares it without a value).
+  Without a key the card says the tool is off.
+- **Privacy:** the sound is sent to NVIDIA. The temporary files are deleted when
+  the job ends and the captions are kept in memory for `RESULT_TTL` seconds.
+  Transcripts are never logged.
+- **Safety:** files are recognised by their contents, not their name, and ffmpeg
+  is told which format to read, so playlist or script files that could make it
+  read other files or the network are refused. Limits are 50 MB and 10 minutes.
+- **ffmpeg:** a system `ffmpeg` is used if present, otherwise the one bundled by
+  `imageio-ffmpeg`, so nothing needs installing on Render.
+- **Language:** the default model is English only. For other languages, pick a
+  multilingual model on build.nvidia.com and set `NVIDIA_ASR_FUNCTION_ID` and
+  `NVIDIA_ASR_LANGUAGE` from its API tab.
+- Jobs run one at a time, so on the free plan expect a short wait when busy.
+
 ## Environment variables
 
 | Variable | Default | Meaning |
@@ -82,10 +108,16 @@ jobs and rate limits are held in memory.
 | `INCLUDE_NSFW` | `false` | Include sites Sherlock marks as adult. |
 | `TRUST_PROXY` | on when on Render | Take the visitor IP from `X-Forwarded-For`. Leave off unless a proxy you control sets it. |
 | `GITHUB_URL` | upstream repository | Target of the GitHub button. |
+| `NVIDIA_API_KEY` | empty (off) | Key from [build.nvidia.com](https://build.nvidia.com). Switches on the video captions tool. |
+| `NVIDIA_ASR_FUNCTION_ID` | `d3fe9151-…` (parakeet-tdt-0.6b-v2) | Which NVIDIA speech model to use. Copy another model's function id from its API tab. |
+| `NVIDIA_ASR_LANGUAGE` | `en-US` | Language code that model expects. |
+| `CAPTION_MAX_MB` | `50` | Largest upload accepted. |
+| `CAPTION_MAX_MINUTES` | `10` | Longest clip accepted. |
+| `CAPTION_RATE_LIMIT` | `3` | Caption jobs per visitor per window. |
 | `VIORA_API_KEY` | empty (off) | Shared secret for the Viora auth server. A request that sends it as `X-Viora-Key` and a user id as `X-Viora-User` is rate limited per Viora user instead of per IP address. Without it those headers are ignored. Set the same value as `SHERLOCK_API_KEY` on `viora-auth`. |
 
-The app needs no API keys or secrets. `VIORA_API_KEY` is only for the optional
-Viora connection.
+Username search needs no API keys or secrets. `VIORA_API_KEY` is only for the
+optional Viora connection, and `NVIDIA_API_KEY` only for video captions.
 
 ## API
 
@@ -94,6 +126,8 @@ Viora connection.
 | `POST /api/search` with `{"username": "name"}` | Start a search. Returns `202` and a job with an `id`. |
 | `GET /api/search/{id}?since=0` | Progress, plus results from position `since`. Pass back `next`. |
 | `DELETE /api/search/{id}` | Cancel. |
+| `POST /api/tools/captions` with the file as the raw request body | Start captions for a video or audio file. Returns `202` and a job with an `id`. |
+| `GET /api/tools/captions/{id}` | Progress, then `result` with `text`, `srt`, `vtt` and `cues`. |
 | `GET /api/config` | Site count and public settings. |
 | `GET /healthz` | Health check. |
 

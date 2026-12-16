@@ -90,4 +90,80 @@
       out.replaceChildren(el('p', "Couldn't reach the breach service. Try again.", 'bad'));
     }
   });
+  // Video captions: the file is sent as the request body, then the job is polled until it finishes.
+  const captions = document.getElementById('cap');
+  if (captions) {
+    const out = captions.parentElement.querySelector('.out'), button = captions.querySelector('button'), picker = captions.querySelector('input');
+    let limits = { enabled: true, max_mb: 50, max_minutes: 10 };
+    fetch('/api/config').then((r) => r.json()).then((c) => {
+      if (c.captions) limits = c.captions;
+      if (!limits.enabled) {
+        button.disabled = true;
+        out.replaceChildren(el('p', "This tool isn't switched on for this server yet.", 'bad'));
+      }
+    }).catch(() => {});
+
+    const save = (label, text, type, name) => {
+      const b = el('button', label, 'btn btn-ghost');
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([text], { type }));
+        link.download = name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      });
+      return b;
+    };
+    const finished = (r, base) => {
+      const row = el('div');
+      row.append(
+        save('Download SRT', r.srt, 'application/x-subrip;charset=utf-8', `${base}.srt`),
+        save('Download WebVTT', r.vtt, 'text/vtt;charset=utf-8', `${base}.vtt`),
+        save('Download text', r.text, 'text/plain;charset=utf-8', `${base}.txt`),
+      );
+      const copy = el('button', 'Copy text', 'btn btn-ghost');
+      copy.type = 'button';
+      copy.addEventListener('click', () => navigator.clipboard.writeText(r.text).then(() => { copy.textContent = 'Copied'; }, () => {}));
+      row.append(copy);
+      const when = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+      out.replaceChildren(
+        el('p', `${r.cues.length} captions over ${when(r.seconds)}.`, 'good'),
+        row,
+        el('h3', 'Transcript'),
+        list(r.cues.map((c) => [`${when(c.start)}  ${c.text.replace('\n', ' ')}`])),
+      );
+    };
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    captions.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const file = picker.files[0];
+      if (!file) return;
+      if (file.size > limits.max_mb * 1024 * 1024) {
+        out.replaceChildren(el('p', `That file is over ${limits.max_mb} MB.`, 'bad'));
+        return;
+      }
+      button.disabled = true;
+      out.replaceChildren(el('p', 'Uploading…'));
+      try {
+        let response = await fetch('/api/tools/captions', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file });
+        let job = await response.json();
+        if (!response.ok) throw new Error(job.error?.message);
+        for (let polls = 0; job.state !== 'done' && job.state !== 'error'; polls++) {
+          if (polls > 450) throw new Error('This is taking too long. Try a shorter file.');
+          out.replaceChildren(el('p', job.state === 'transcribing' ? `Writing it out: part ${Math.min(job.progress.done + 1, job.progress.total)} of ${job.progress.total}…` : 'Reading the sound…'));
+          await wait(2000);
+          response = await fetch(`/api/tools/captions/${encodeURIComponent(job.id)}`);
+          job = await response.json();
+          if (!response.ok) throw new Error(job.error?.message);
+        }
+        if (job.state === 'error') throw new Error(job.error);
+        finished(job.result, file.name.replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '_') || 'captions');
+      } catch (error) {
+        out.replaceChildren(el('p', error.message || "The captions couldn't be made.", 'bad'));
+      }
+      button.disabled = !limits.enabled;
+    });
+  }
 })();

@@ -4,6 +4,7 @@ from __future__ import annotations
 import hmac
 import logging
 import re
+import shutil
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,6 +16,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from web.captions import Busy as CaptionsBusy
+from web.captions import CaptionJobs, new_workspace, sniff
 from web.config import Settings
 from web.engine import Busy, JobManager, SiteCatalog
 from web.ratelimit import RateLimiter
@@ -57,6 +60,8 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     jobs = JobManager(settings, catalog)
     per_client = RateLimiter(settings.rate_limit_searches, settings.rate_limit_window)
     tool_limit = RateLimiter(20, settings.rate_limit_window)
+    caption_limit = RateLimiter(settings.caption_rate_limit, settings.rate_limit_window)
+    captions = CaptionJobs(settings)
     overall = RateLimiter(settings.global_rate_limit, settings.rate_limit_window)
 
     @asynccontextmanager
@@ -67,6 +72,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         for job in list(jobs.jobs.values()):
             job.cancel.set()
         jobs.pool.shutdown(wait=False, cancel_futures=True)
+        captions.pool.shutdown(wait=False, cancel_futures=True)
 
     app = FastAPI(title="Sherlock Web", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.jobs = jobs
@@ -114,6 +120,8 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             "site_data": catalog.source,
             "search_timeout": settings.search_timeout,
             "github_url": settings.github_url,
+            "captions": {"enabled": bool(settings.nvidia_api_key), "max_mb": settings.caption_max_mb,
+                         "max_minutes": settings.caption_max_minutes},
         }
 
     @app.post("/api/search", status_code=202)
@@ -192,6 +200,54 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
     @app.post("/api/tools/archive")
     def tool_archive(body: DomainRequest, request: Request):
         return run_tool(archive_report, body.domain, request)
+
+    @app.post("/api/tools/captions", status_code=202)
+    async def tool_captions(request: Request):
+        """The raw bytes of a video or audio file are the request body, so no upload library is needed and the size
+        limit is enforced while the file arrives."""
+        if not settings.nvidia_api_key:
+            return error(503, "not_configured", "Video captions aren't switched on for this server.")
+        limit = settings.caption_max_mb * 1024 * 1024
+        try:
+            declared = int(request.headers.get("content-length", "0"))
+        except ValueError:
+            declared = 0
+        if declared > limit:
+            return error(413, "too_large", f"That file is over {settings.caption_max_mb} MB.")
+        key = client_ip(request)
+        wait = caption_limit.hit(key)
+        if wait:
+            return error(429, "rate_limited", f"Too many caption requests. Try again in {max(1, round(wait / 60))} min.", wait)
+        folder, handed_over = new_workspace(), False
+        try:
+            source, size, head = folder / "upload", 0, b""
+            with source.open("wb") as out:
+                async for chunk in request.stream():
+                    size += len(chunk)
+                    if size > limit:
+                        return error(413, "too_large", f"That file is over {settings.caption_max_mb} MB.")
+                    head += chunk[: max(0, 512 - len(head))]
+                    out.write(chunk)
+            demuxer = sniff(head)
+            if not size or not demuxer:
+                return error(422, "invalid_file", "Choose a video or audio file such as MP4, MOV, WebM, MKV, MP3 or WAV.")
+            try:
+                job = captions.start(folder, source, demuxer)
+            except CaptionsBusy:
+                return error(503, "busy", "Other captions are being made right now. Try again in a minute.", 30)
+            handed_over = True
+            return job.snapshot()
+        finally:
+            if not handed_over:
+                shutil.rmtree(folder, ignore_errors=True)
+                caption_limit.refund(key)
+
+    @app.get("/api/tools/captions/{job_id}")
+    def tool_captions_status(job_id: str):
+        job = captions.get(job_id)
+        if not job:
+            return error(404, "not_found", "Those captions have expired. Make them again.")
+        return job.snapshot()
 
     @app.get("/tools")
     def tools_page():
