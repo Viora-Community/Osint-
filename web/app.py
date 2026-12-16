@@ -114,6 +114,9 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                          "Use 1–39 letters, numbers, dots, hyphens or underscores. "
                          "It can't start or end with a dot or hyphen.")
         key = client_ip(request)
+        same = jobs.existing(username, key)
+        if same:
+            return same.snapshot()
         wait = per_client.hit(key)
         if wait:
             return error(429, "rate_limited",
@@ -123,7 +126,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             per_client.refund(key)
             return error(429, "rate_limited", "The service is at its search limit. Try again shortly.", wait)
         try:
-            job = jobs.start(username)
+            job = jobs.start(username, key)
         except Busy:
             per_client.refund(key)
             overall.refund("all")
